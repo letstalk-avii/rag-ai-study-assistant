@@ -149,7 +149,7 @@ If it's a video, this system can **understand, chunk, and answer from it**.
 * Pandas & NumPy
 * scikit-learn (cosine similarity)
 * BGE-M3 embedding model
-* Ollama / OpenAI / Groq LLMs
+* Ollama 
 
 ---
 
