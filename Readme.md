@@ -1,173 +1,228 @@
+# RAG AI Study Assistant
 
-# **RAG AI Study Assistant (Retrieval-Augmented Generation Pipeline)**
+Turn long educational videos into an AI study assistant. Ask a question in plain English and get an answer that comes **only from the video content**.
 
-A production-ready **Retrieval-Augmented Generation (RAG)** system that converts long videos into an intelligent, searchable study assistant.
-This project demonstrates a complete end-to-end pipeline for transforming video content into structured, queryable knowledge.
-
----
-## 🚀 **Live Demo**
-
-🎬 **Watch the Demo Video:**
-👉 [https://www.youtube.com/watch?v=Jck2tLjsFEA](https://www.youtube.com/watch?v=Jck2tLjsFEA)
+**Pipeline:** Video → Audio → Transcript → Chunks → Embeddings → Similarity Search → LLM Answer
 
 ---
 
+## Demo
 
-## 📌 **Overview**
-
-This repository contains a modular pipeline that processes any educational or training video and enables **AI-powered question-answering** directly from the video’s content.
-
-### **Pipeline:**
-
-**Video → Audio → Transcript → Chunking → Embeddings → Vector Search → LLM Answer**
+Watch the demo video: https://www.youtube.com/watch?v=Jck2tLjsFEA
 
 ---
 
-## 🧠 **Core Features**
+## The Problem
 
-### ✔ **Video-to-Audio Conversion**
+Learning from a long video course is slow. If you forget one small topic, you have to scrub through hours of video to find it. A normal LLM also cannot help, because it has never seen your video.
 
-Converts MP4 videos into MP3 files using FFmpeg.
+## What It Does
 
-### ✔ **Speech-to-Text Transcription**
+This project reads the video for you. It converts the speech into text, finds the parts related to your question, and gives only those parts to an LLM, so the answer stays grounded in the video.
 
-Transforms MP3 files into clean JSON transcripts.
+This approach is called **RAG (Retrieval-Augmented Generation)**:
 
-### ✔ **Text Chunking + Embeddings**
+- **Retrieval:** search the transcript for the most relevant parts.
+- **Augmented:** add those parts to the prompt.
+- **Generation:** the LLM writes the final answer from them.
 
-Breaks transcripts into meaningful chunks and generates dense embeddings using **BGE-M3**.
-
-### ✔ **Vector Search Engine**
-
-Performs cosine similarity search to fetch the most relevant chunks.
-
-### ✔ **LLM Integration**
-
-Retrieved context is used to prompt an LLM (Ollama / OpenAI / Groq).
-
-### ✔ **Fully Modular Scripts**
-
-Each step is implemented separately for easy debugging and production adaptation.
+Because the LLM is told to use only the given context, there are fewer made-up answers.
 
 ---
 
+## How It Works
 
-# 🎥 **Video Sources Used in This Project**
+The system has two phases. The **offline phase** runs once to prepare the data. The **online phase** runs for every question.
 
-This RAG pipeline was built and tested using content from the following sources:
+```mermaid
+flowchart LR
+    subgraph OFFLINE["Offline: runs once"]
+        A[Videos MP4] -->|FFmpeg| B[Audio MP3]
+        B -->|Speech-to-text| C[Transcript JSON]
+        C -->|Chunking| D[Text chunks]
+        D -->|BGE-M3| E[(embeddings.joblib)]
+    end
 
-## **1️⃣ Primary Video Dataset (YouTube Playlist – First 18 Videos Only)**
-
-**Playlist:** *Code With Harry – Python Tutorials For Beginners*
-🔗 [https://youtube.com/playlist?list=PLu0W_9lII9agq5TrH9XLIKQvv0iaF2X3w](https://youtube.com/playlist?list=PLu0W_9lII9agq5TrH9XLIKQvv0iaF2X3w)
-
-Only the **first 18 videos** from this playlist were used for:
-
-* Video-to-Audio conversion
-* Transcription
-* Embedding generation
-* RAG-based question answering
-
----
-
-## **2️⃣ Audio Files (Processed MP3s)**
-
-All MP3 audio files extracted from the videos are stored here:
-
-🔗 **Google Drive Folder:**
-[https://drive.google.com/drive/folders/1QSnVSzPltlu5qk4ZF6W04pm-d5X6Z9Fs?usp=drive_link](https://drive.google.com/drive/folders/1QSnVSzPltlu5qk4ZF6W04pm-d5X6Z9Fs?usp=drive_link)
-
-This folder contains the finalized MP3 files that were used for speech-to-text processing.
----
-## 🧩 **System Architecture**
-
+    subgraph ONLINE["Online: every question"]
+        Q[User question] -->|BGE-M3| V[Question vector]
+        V -->|Cosine similarity| E
+        E --> T[Top matching chunks]
+        T -->|Build prompt| L[LLM: Ollama / OpenAI / Groq]
+        L --> R[Answer]
+    end
 ```
-Videos
-   │
-   ├── Audio Extraction (FFmpeg)
-   │
-MP3 Files
-   │
-   ├── Speech-to-Text
-   │
-Transcript JSONs
-   │
-   ├── Chunking + Embeddings (BGE-M3)
-   │
-Vector Store (Joblib)
-   │
-   ├── Similarity Search
-   │
-Relevant Chunks
-   │
-   ├── Prompt Formation
-   │
-Final AI Answer
-```
----
-## 🖼️ RAG Pipeline Architecture  
+
+### Step by step
+
+| Step | What happens | Script |
+|------|--------------|--------|
+| 1 | Convert MP4 videos into MP3 audio using FFmpeg | `video_to_mp3.py` |
+| 2 | Convert the audio into JSON transcripts | `mp3_to_json.py` |
+| 3 | Split transcripts into chunks and create BGE-M3 embeddings, saved to `embeddings.joblib` | `preprocess_json.py` |
+| 4 | Embed the question, find the most similar chunks, build a prompt, and ask the LLM | `process_incoming.py` |
+| 5 | Web interface to ask questions in the browser | `app.py` |
+
+### Pipeline image
+
 <p align="center">
-  <img src="assets/Rag_pipeline_.png" width="850">
+  <img src="assets/Rag_pipeline_.png" width="700" alt="RAG pipeline architecture">
 </p>
 
 ---
 
-## 🚀 **What You Can Use This For**
+## Tech Stack
 
-This system can convert any video into a smart knowledge assistant.
-
-### 🏫 **Education**
-
-* Personalized AI tutor
-* Lecture-based Q&A assistant
-* Exam preparation
-* Academic research helpers
-
-### 🏢 **Corporate / Enterprise**
-
-* **Meeting recordings → searchable AI assistant**
-* **Training videos → instant internal Q&A bot**
-* **Onboarding assistant for new employees**
-* Support knowledge discovery inside organizations
-
-### 🎙 Content & Media
-
-* Podcast indexing
-* YouTube summarization
-* Interview search bots
-
-If it's a video, this system can **understand, chunk, and answer from it**.
+| Area | Tools |
+|------|-------|
+| Language | Python |
+| Audio extraction | FFmpeg |
+| Embeddings | BGE-M3 |
+| Retrieval | scikit-learn (cosine similarity), NumPy, Pandas |
+| Storage | Joblib file (`embeddings.joblib`) |
+| LLMs | Ollama (local) |
+| Web interface | `app.py`, HTML (`templates/index.html`), CSS (`static/style.css`) |
 
 ---
 
-## 🛠️ **Tech Stack**
-
-### **Languages & Tools**
-
-* Python
-* FFmpeg
-* Pandas & NumPy
-* scikit-learn (cosine similarity)
-* BGE-M3 embedding model
-* Ollama 
-
----
-
-## 📁 **Project Structure**
+## Project Structure
 
 ```
 rag-ai-study-assistant/
-│── jsons/
-│── embeddings.joblib
-│── video_to_mp3.py
-│── mp3_to_json.py
-│── preprocess_json.py
-│── process_incoming.py
-│── app.py
-│── static/style.css
-│── templates/index.html
-│── requirements.txt
-│── README.md
+├── jsons/                  # Transcript JSON files
+├── embeddings.joblib       # Saved chunk embeddings
+├── video_to_mp3.py         # Step 1: video -> audio
+├── mp3_to_json.py          # Step 2: audio -> transcript
+├── preprocess_json.py      # Step 3: chunking + embeddings
+├── process_incoming.py     # Step 4: retrieval + LLM answer
+├── app.py                  # Step 5: web interface
+├── static/style.css
+├── templates/index.html
+├── requirements.txt
+└── README.md
 ```
 
 ---
+
+## Dataset Used
+
+The project was built and tested on the **first 18 videos** of this playlist:
+
+- **Code With Harry: Python Tutorials For Beginners**
+  https://youtube.com/playlist?list=PLu0W_9lII9agq5TrH9XLIKQvv0iaF2X3w
+
+The MP3 files extracted from these videos (used for transcription) are here:
+
+- **Google Drive folder:**
+  https://drive.google.com/drive/folders/1QSnVSzPltlu5qk4ZF6W04pm-d5X6Z9Fs?usp=drive_link
+
+---
+
+## Getting Started
+
+### 1. Clone and install
+
+```bash
+git clone https://github.com/letstalk-avii/rag-ai-study-assistant.git
+cd rag-ai-study-assistant
+pip install -r requirements.txt
+```
+
+You also need **FFmpeg** installed on your computer.
+
+### 2. Choose an LLM
+
+- **Ollama (local, free):** install Ollama and pull the model you want to use.
+- **OpenAI or Groq:** add your API key before running.
+
+### 3. Prepare the data (run once)
+
+```bash
+python video_to_mp3.py       # videos -> mp3
+python mp3_to_json.py        # mp3 -> transcript json
+python preprocess_json.py    # chunks + embeddings -> embeddings.joblib
+```
+
+### 4. Ask questions
+
+Terminal:
+
+```bash
+python process_incoming.py
+```
+
+Web interface:
+
+```bash
+python app.py
+```
+
+Then open the local address shown in the terminal.
+
+---
+
+## Design Decisions
+
+**Why split into offline and online phases?**
+Creating embeddings is slow, so it is done once and saved. Each question only needs one new embedding and a quick search, so answers come faster.
+
+**Why chunk the transcript?**
+A whole transcript is too long to search precisely. One chunk holds one idea, so matching is sharper and the LLM receives only what it needs.
+
+**Why BGE-M3?**
+It is a strong open embedding model that can run on your own machine, so no paid API is needed for retrieval.
+
+**Why cosine similarity?**
+It measures how close two vectors point in the same direction. A higher score means the texts are closer in meaning.
+
+**Why a Joblib file instead of a vector database?**
+With 18 videos the number of chunks is small, so comparing a question with every chunk is fast enough. This keeps the project simple.
+
+**Why support Ollama, OpenAI and Groq?**
+Ollama runs locally and is free. OpenAI and Groq are hosted options with different speed and quality trade-offs.
+
+**Why separate scripts?**
+Each step can be run, tested and debugged on its own.
+
+---
+
+## Current Limitations
+
+- Embeddings are stored in a file and searched one by one. This works for a small dataset but will slow down with thousands of videos.
+- Transcript quality depends on the speech-to-text step. Wrong words in the transcript can lead to wrong retrieval.
+- Answers do not yet show which video or time they came from.
+- There is no automatic evaluation yet. Answers were checked by hand against the videos.
+
+---
+
+## Future Improvements
+
+- [ ] **Timestamps:** show the video name and time for each answer, so you can jump to the exact moment.
+- [ ] **Structured output:** make the LLM return JSON such as `{"answer": "...", "video": 5, "timestamp": "12:40"}`.
+- [ ] **Retries and timeouts:** add retry logic around LLM calls so one failed request does not break the app.
+- [ ] **Vector database:** move embeddings to pgvector or FAISS for faster search at larger scale.
+- [ ] **Re-ranking:** reorder the top results with a stronger model for better accuracy.
+- [ ] **Evaluation set:** build a small test set of questions with known answers and measure whether the right chunk appears in the top results.
+- [ ] **More input types:** support PDFs and documents, not only video.
+
+---
+
+## Use Cases
+
+**Education**
+- Personal AI tutor for a video course
+- Exam preparation from lectures
+
+**Work**
+- Meeting recordings turned into a searchable assistant
+- Training videos turned into an internal Q&A helper
+
+**Content**
+- Podcast and interview search
+- Quick lookup inside long YouTube videos
+
+---
+
+## Author
+
+**Avinash Kamble**
+GitHub: https://github.com/letstalk-avii
